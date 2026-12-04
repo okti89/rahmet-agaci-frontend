@@ -8,7 +8,6 @@ const navItems = [
   { label: 'Ana Sayfa', href: '/', basePath: '/' },
   { label: 'Yakındaki Hayırlar', href: '/hayir', basePath: '/hayir' },
   { label: 'Anı Sayfaları', href: '/anilar', basePath: '/anilar' },
-  { label: 'Ortak Hatim', href: '/hatim', basePath: '/hatim' },
   { label: 'Rehber', href: '/rehber', basePath: '/rehber' },
   { label: 'Giriş Yap', href: '/giris', basePath: '/giris' },
 ];
@@ -58,9 +57,6 @@ function isNavActive(pathname: string, basePath: string) {
   }
   if (basePath === '/anilar') {
     return pathname === '/anilar' || pathname.startsWith('/anilar/');
-  }
-  if (basePath === '/hatim') {
-    return pathname === '/hatim' || pathname.startsWith('/hatim/');
   }
   if (basePath === '/rehber') {
     return pathname === '/rehber' || pathname.startsWith('/rehber/');
