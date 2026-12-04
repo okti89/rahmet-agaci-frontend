@@ -1,0 +1,25 @@
+:{$PORT:10000} {
+	encode gzip
+
+	handle /healthz {
+		respond "ok" 200
+	}
+
+	@backend path /api /api/* /_allauth /_allauth/* /accounts /accounts/* /media/*
+	handle @backend {
+		reverse_proxy {$BACKEND_URL} {
+			header_up Host {upstream_hostport}
+		}
+	}
+
+	handle /assets/* {
+		root * /srv
+		file_server
+	}
+
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+}
