@@ -9,6 +9,7 @@
 	handle @backend {
 		reverse_proxy {$BACKEND_URL} {
 			header_up Host {upstream_hostport}
+			header_up X-Frontend-Host {host}
 		}
 	}
 
