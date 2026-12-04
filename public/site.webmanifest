@@ -1,0 +1,22 @@
+{
+  "name": "Rahmet Ağacı",
+  "short_name": "Rahmet Ağacı",
+  "description": "Sevdiklerinizin anısını yaşatın; hayır ikramları planlayın, anı sayfaları oluşturun, ortak hatim ve dualarda buluşun.",
+  "lang": "tr",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F7F8F3",
+  "theme_color": "#00473C",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    }
+  ]
+}
