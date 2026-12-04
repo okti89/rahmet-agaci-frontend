@@ -4,12 +4,14 @@ import { buildAuthHref, getCurrentReturnPath } from '../lib/auth';
 export function MobileBottomNav({
   pathname,
   signedIn,
+  authLoading = false,
 }: {
   pathname: string;
   signedIn: boolean;
+  authLoading?: boolean;
 }) {
   const returnPath = signedIn ? null : getCurrentReturnPath();
-  const accountHref = signedIn ? '/hesabim' : buildAuthHref('/giris', returnPath);
+  const accountHref = signedIn || authLoading ? '/hesabim' : buildAuthHref('/giris', returnPath);
 
   const items = [
     {
@@ -46,7 +48,7 @@ export function MobileBottomNav({
     },
     {
       id: 'account',
-      label: signedIn ? 'Hesabım' : 'Giriş',
+      label: signedIn ? 'Hesabım' : authLoading ? 'Hesap' : 'Giriş',
       href: accountHref,
       icon: User,
       active:

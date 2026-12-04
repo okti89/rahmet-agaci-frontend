@@ -9,8 +9,9 @@ import { Navbar, pageTitle } from './components/Navbar';
 import { NotFoundView, RouteErrorBoundary } from './components/RouteRecovery';
 import { SiteFooter } from './components/SiteFooter';
 import { VefaSection } from './components/VefaSection';
-import { fetchProfile, type Profile } from './lib/auth';
+import { fetchProfile, readCachedProfile, writeCachedProfile, type Profile } from './lib/auth';
 import { formatDocumentTitle } from './lib/document-title';
+import { NAVIGATE_EVENT, installSpaLinkInterceptor } from './lib/navigation';
 import { flushPendingToast } from './lib/toast';
 import './index.css';
 
@@ -157,15 +158,40 @@ function getHatimRoute(pathname: string): HatimRoute | null {
   return null;
 }
 
+function readBrowserLocation() {
+  return {
+    pathname: window.location.pathname.replace(/\/+$/, '') || '/',
+    search: window.location.search,
+  };
+}
+
 function App() {
-  const pathname = window.location.pathname.replace(/\/+$/, '') || '/';
+  const [location, setLocation] = useState(readBrowserLocation);
+  const { pathname, search } = location;
   const authRoute = getAuthRoute(pathname);
   const charityCode = getCharityCode(pathname);
   const memorialCode = getMemorialCode(pathname);
   const guideSlug = getGuideSlug(pathname);
   const prayerSlug = getPrayerSlug(pathname);
   const hatimRoute = getHatimRoute(pathname);
-  const [user, setUser] = useState<Profile | null>();
+  const [user, setUser] = useState<Profile | null | undefined>(() => readCachedProfile());
+
+  function handleUserChange(nextUser: Profile | null) {
+    writeCachedProfile(nextUser);
+    setUser(nextUser);
+  }
+
+  useEffect(() => {
+    const syncLocation = () => setLocation(readBrowserLocation());
+    const uninstallInterceptor = installSpaLinkInterceptor();
+    window.addEventListener('popstate', syncLocation);
+    window.addEventListener(NAVIGATE_EVENT, syncLocation);
+    return () => {
+      uninstallInterceptor();
+      window.removeEventListener('popstate', syncLocation);
+      window.removeEventListener(NAVIGATE_EVENT, syncLocation);
+    };
+  }, []);
 
   useEffect(() => {
     document.title = formatDocumentTitle(pageTitle(pathname));
@@ -173,7 +199,7 @@ function App() {
 
   useEffect(() => {
     flushPendingToast();
-  }, []);
+  }, [pathname, search]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -186,7 +212,12 @@ function App() {
 
   return (
     <>
-      <Navbar pathname={pathname} signedIn={Boolean(user)} isSuperuser={Boolean(user?.is_superuser)} />
+      <Navbar
+        pathname={pathname}
+        signedIn={Boolean(user)}
+        isSuperuser={Boolean(user?.is_superuser)}
+        authLoading={user === undefined}
+      />
       <main>
         {pathname === '/' ? (
           <>
@@ -195,10 +226,10 @@ function App() {
             <VefaSection />
           </>
         ) : (
-          <RouteErrorBoundary>
+          <RouteErrorBoundary key={`${pathname}${search}`}>
             <Suspense fallback={<PageRouteFallback />}>
-              {authRoute ? <AuthPage {...authRoute} user={user} onUserChange={setUser} />
-                : pathname === '/hesabim' || pathname === '/hesap' ? <AccountPage user={user} onUserChange={setUser} />
+              {authRoute ? <AuthPage {...authRoute} user={user} onUserChange={handleUserChange} />
+                : pathname === '/hesabim' || pathname === '/hesap' ? <AccountPage user={user} onUserChange={handleUserChange} />
                 : pathname === '/bildirimler' ? <NotificationsPage user={user} />
                 : pathname === '/yonetim' ? <SuperuserDashboardPage user={user} />
                 : pathname === '/hayir/olustur' ? <CharityPlannerPage user={user} />
@@ -231,7 +262,7 @@ function App() {
         )}
       </main>
       <SiteFooter signedIn={Boolean(user)} />
-      <MobileBottomNav pathname={pathname} signedIn={Boolean(user)} />
+      <MobileBottomNav pathname={pathname} signedIn={Boolean(user)} authLoading={user === undefined} />
       <Toaster
         position="top-center"
         richColors

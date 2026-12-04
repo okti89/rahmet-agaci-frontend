@@ -14,6 +14,57 @@ export interface Profile {
   updated_at?: string;
 }
 
+const cachedProfileKey = 'rahmet_profile_hint_v1';
+
+/**
+ * Reads a cached UI profile hint from sessionStorage so authenticated tabs avoid flashing "Giriş Yap".
+ */
+export function readCachedProfile(): Profile | undefined {
+  try {
+    const raw = window.sessionStorage.getItem(cachedProfileKey);
+    if (!raw) return undefined;
+    const parsed = JSON.parse(raw) as Partial<Profile> | null;
+    if (!parsed || typeof parsed !== 'object' || typeof parsed.email !== 'string' || !parsed.email) {
+      return undefined;
+    }
+    return {
+      id: typeof parsed.id === 'number' ? parsed.id : undefined,
+      email: parsed.email,
+      first_name: typeof parsed.first_name === 'string' ? parsed.first_name : '',
+      last_name: typeof parsed.last_name === 'string' ? parsed.last_name : '',
+      is_superuser: Boolean(parsed.is_superuser),
+      avatar_url: typeof parsed.avatar_url === 'string' ? parsed.avatar_url : null,
+    };
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Stores or clears a lightweight UI profile snapshot in sessionStorage.
+ */
+export function writeCachedProfile(profile: Profile | null) {
+  try {
+    if (!profile) {
+      window.sessionStorage.removeItem(cachedProfileKey);
+      return;
+    }
+    window.sessionStorage.setItem(
+      cachedProfileKey,
+      JSON.stringify({
+        id: profile.id,
+        email: profile.email,
+        first_name: profile.first_name ?? '',
+        last_name: profile.last_name ?? '',
+        is_superuser: Boolean(profile.is_superuser),
+        avatar_url: profile.avatar_url ?? null,
+      }),
+    );
+  } catch {
+    // Ignore sessionStorage restrictions in private browsing modes.
+  }
+}
+
 interface AuthResponse {
   data?: { flows?: { id: string; is_pending?: boolean }[] };
   errors?: { message?: string; param?: string }[];
@@ -32,9 +83,14 @@ export function authError(error: unknown) {
 
 export async function fetchProfile(signal?: AbortSignal) {
   try {
-    return await apiJson<Profile>('/api/accounts/me/', { signal, cache: 'no-store' });
+    const profile = await apiJson<Profile>('/api/accounts/me/', { signal, cache: 'no-store' });
+    writeCachedProfile(profile);
+    return profile;
   } catch (error) {
-    if (error instanceof ApiError && (error.status === 401 || error.status === 403)) return null;
+    if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
+      writeCachedProfile(null);
+      return null;
+    }
     throw error;
   }
 }
@@ -64,11 +120,15 @@ export async function checkResetKey(key: string, signal: AbortSignal) {
 
 export async function logout() {
   const response = await apiFetch(`${authPath}/session`, { method: 'DELETE' });
-  if (response.ok) return;
+  if (response.ok) {
+    writeCachedProfile(null);
+    return;
+  }
   const data = await response.json().catch(() => null) as AuthResponse | null;
   if (response.status !== 401 || data?.meta?.is_authenticated !== false || data.errors?.length) {
     throw new ApiError(response.status, data);
   }
+  writeCachedProfile(null);
 }
 
 export async function startGoogleLogin() {

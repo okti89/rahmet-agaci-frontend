@@ -17,6 +17,7 @@ import {
   type Profile,
 } from '../lib/auth';
 import { queueSuccessToast } from '../lib/toast';
+import { navigateTo } from '../lib/navigation';
 import { getFieldControlClass } from './ui/field';
 
 export type AuthMode = AuthAction | 'google-callback';
@@ -137,11 +138,11 @@ export function AuthPage({ mode, resetKey, user, onUserChange }: AuthPageProps) 
     if (!user) return;
     if (mode === 'google-callback' && !failedGoogle) {
       const target = consumePendingAuthNext() ?? nextPath ?? '/';
-      window.location.replace(target);
+      navigateTo(target, { replace: true });
       return;
     }
     if (isAuthForm && nextPath) {
-      window.location.replace(nextPath);
+      navigateTo(nextPath, { replace: true });
     }
   }, [user, mode, failedGoogle, isAuthForm, nextPath]);
 
@@ -179,8 +180,9 @@ export function AuthPage({ mode, resetKey, user, onUserChange }: AuthPageProps) 
     setPending(true);
     try {
       await logout();
+      onUserChange(null);
       queueSuccessToast('Oturumunuz kapatıldı.');
-      window.location.replace('/giris');
+      navigateTo('/giris', { replace: true });
     } catch (cause) {
       setError(authError(cause));
       setPending(false);
@@ -222,7 +224,7 @@ export function AuthPage({ mode, resetKey, user, onUserChange }: AuthPageProps) 
         if (!profile) throw new Error('Oturum başlatılamadı.');
         onUserChange(profile);
         queueSuccessToast(mode === 'signup' ? 'Hesabınız oluşturuldu, hoş geldiniz.' : 'Başarıyla giriş yapıldı.');
-        window.location.replace(nextPath ?? '/');
+        navigateTo(nextPath ?? '/', { replace: true });
         return;
       } else {
         setNotice(mode === 'password/request' ? 'Bu adres kayıtlıysa sıfırlama bağlantısı e-posta kutunuza gönderilecektir.'

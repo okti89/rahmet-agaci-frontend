@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useRef, useState, type MouseEvent } from 'react';
 import { Menu, X } from 'lucide-react';
 import { buildAuthHref, getCurrentReturnPath } from '../lib/auth';
+import { navigateTo } from '../lib/navigation';
 import { NotificationsPopover } from './NotificationsPopover';
 
 const navItems = [
@@ -74,10 +75,12 @@ export function Navbar({
   pathname,
   signedIn,
   isSuperuser = false,
+  authLoading = false,
 }: {
   pathname: string;
   signedIn: boolean;
   isSuperuser?: boolean;
+  authLoading?: boolean;
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [scrolled, setScrolled] = useState(() => window.scrollY > 16);
@@ -105,7 +108,9 @@ export function Navbar({
         { label: 'Bildirimler', href: '/bildirimler', basePath: '/bildirimler' },
         items[items.length - 1],
       ]
-    : [...drawerBaseItems, items[items.length - 1], { ...registerItem, href: buildAuthHref('/kayit', returnPath) }];
+    : authLoading
+      ? [...drawerBaseItems, { label: 'Hesap', href: '/hesabim', basePath: '/giris' }]
+      : [...drawerBaseItems, items[items.length - 1], { ...registerItem, href: buildAuthHref('/kayit', returnPath) }];
 
   function openDrawer() {
     const drawer = drawerRef.current;
@@ -123,7 +128,7 @@ export function Navbar({
     drawer.close();
     drawer.removeAttribute('data-closing');
 
-    if (destination && destination !== window.location.href) window.location.assign(destination);
+    if (destination && destination !== window.location.href) navigateTo(destination);
   }
 
   function followMobileLink(event: MouseEvent<HTMLAnchorElement>) {
@@ -172,17 +177,24 @@ export function Navbar({
             return (
               <Fragment key={basePath}>
                 {isAccountAction && signedIn && <NotificationsPopover pathname={pathname} />}
-                <a
-                  href={href}
-                  aria-current={isNavActive(pathname, basePath) ? 'page' : undefined}
-                  className={
-                    isAccountAction
-                      ? 'inline-flex min-h-10 shrink-0 items-center justify-center rounded-full bg-lime-brand px-5 py-2 font-display text-[14.5px] font-bold whitespace-nowrap text-pine transition-colors hover:bg-[#d8f338] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-pine aria-[current=page]:ring-2 aria-[current=page]:ring-pine/30'
-                      : 'shrink-0 text-[15.5px] font-medium whitespace-nowrap text-ink underline-offset-8 transition-colors hover:text-pine hover:underline aria-[current=page]:font-semibold aria-[current=page]:text-pine aria-[current=page]:underline aria-[current=page]:decoration-2'
-                  }
-                >
-                  {label}
-                </a>
+                {isAccountAction && authLoading && !signedIn ? (
+                  <span
+                    aria-hidden="true"
+                    className="inline-flex h-10 w-[108px] shrink-0 animate-pulse rounded-full bg-sage-card/75"
+                  />
+                ) : (
+                  <a
+                    href={href}
+                    aria-current={isNavActive(pathname, basePath) ? 'page' : undefined}
+                    className={
+                      isAccountAction
+                        ? 'inline-flex min-h-10 shrink-0 items-center justify-center rounded-full bg-lime-brand px-5 py-2 font-display text-[14.5px] font-bold whitespace-nowrap text-pine transition-colors hover:bg-[#d8f338] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-pine aria-[current=page]:ring-2 aria-[current=page]:ring-pine/30'
+                        : 'shrink-0 text-[15.5px] font-medium whitespace-nowrap text-ink underline-offset-8 transition-colors hover:text-pine hover:underline aria-[current=page]:font-semibold aria-[current=page]:text-pine aria-[current=page]:underline aria-[current=page]:decoration-2'
+                    }
+                  >
+                    {label}
+                  </a>
+                )}
               </Fragment>
             );
           })}

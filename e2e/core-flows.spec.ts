@@ -127,4 +127,77 @@ test.describe('Rahmet Ağacı Core Webapp Flows', () => {
 
     expect(pageErrors).toEqual([]);
   });
+
+  test('navbar navigation uses SPA transitions and preserves signed-in Hesabım state without flashing Giriş Yap', async ({
+    page,
+  }) => {
+    const pageErrors: Error[] = [];
+    page.on('pageerror', (err) => pageErrors.push(err));
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+
+    await page.route('**/api/accounts/me/', async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          id: 42,
+          email: 'test@rahmetagaci.example',
+          first_name: 'Ayşe',
+          last_name: 'Yılmaz',
+          is_superuser: false,
+          avatar_url: null,
+        }),
+      });
+    });
+
+    await page.route('**/api/notifications/unread-count/', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ unread_count: 0 }),
+      });
+    });
+
+    await page.goto('/');
+
+    const mainNav = page.getByRole('navigation', { name: 'Ana gezinme' });
+    const hesabimLink = mainNav.getByRole('link', { name: 'Hesabım' });
+    const girisLink = mainNav.getByRole('link', { name: 'Giriş Yap' });
+
+    await expect(hesabimLink).toBeVisible();
+    await expect(girisLink).toHaveCount(0);
+
+    await page.evaluate(() => {
+      (window as unknown as { __spaNavSentinel?: string }).__spaNavSentinel = 'kept';
+    });
+
+    await mainNav.getByRole('link', { name: 'Yakındaki Hayırlar' }).click();
+    await expect(page).toHaveURL(/\/hayir$/);
+    await expect(hesabimLink).toBeVisible();
+    await expect(girisLink).toHaveCount(0);
+
+    await mainNav.getByRole('link', { name: 'Anı Sayfaları' }).click();
+    await expect(page).toHaveURL(/\/anilar$/);
+    await expect(hesabimLink).toBeVisible();
+    await expect(girisLink).toHaveCount(0);
+
+    await mainNav.getByRole('link', { name: 'Ortak Hatim' }).click();
+    await expect(page).toHaveURL(/\/hatim$/);
+    await expect(hesabimLink).toBeVisible();
+    await expect(girisLink).toHaveCount(0);
+
+    const sentinel = await page.evaluate(
+      () => (window as unknown as { __spaNavSentinel?: string }).__spaNavSentinel,
+    );
+    expect(sentinel).toBe('kept');
+
+    // Hard reload in the same session should hydrate Hesabım immediately from sessionStorage without flashing Giriş Yap.
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(hesabimLink).toBeVisible();
+    await expect(girisLink).toHaveCount(0);
+
+    expect(pageErrors).toEqual([]);
+  });
 });

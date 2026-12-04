@@ -22,6 +22,7 @@ import {
   resolveNotificationHref,
   type AccountNotification,
 } from '../lib/account';
+import { navigateTo } from '../lib/navigation';
 
 function PopoverNotificationIcon({ type }: { type: string }) {
   if (type.startsWith('charity-')) return <HeartHandshake className="size-4" aria-hidden="true" />;
@@ -97,6 +98,10 @@ export function NotificationsPopover({ pathname }: { pathname: string }) {
     return () => controller.abort();
   }, [open, reloadTick]);
 
+  useEffect(() => {
+    setOpen(false);
+  }, [pathname]);
+
   async function handleItemClick(notif: AccountNotification) {
     const href = resolveNotificationHref(notif);
     if (!notif.is_read) {
@@ -113,7 +118,7 @@ export function NotificationsPopover({ pathname }: { pathname: string }) {
     }
     if (href) {
       setOpen(false);
-      window.location.assign(href);
+      navigateTo(href);
     }
   }
 
